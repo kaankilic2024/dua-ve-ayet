@@ -63,7 +63,7 @@ def sor(
     sistem: str,
     istek: str,
     sicaklik: float = 0.9,
-    max_deneme: int = 3,
+    max_deneme: int = 8,
     mock_cevap: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Gemini'ye sorar ve JSON sozluk dondurur."""
@@ -144,16 +144,42 @@ def sor(
                 time.sleep(bekle)
                 continue
 
+            # 500/502/503/504 -> model gecici olarak yogun/erisilemez.
+            # Once yedek modele geceriz; hepsi denendiyse giderek uzayan
+            # bir sure bekleyip listenin basindan tekrar deneriz.
+            if cevap.status_code in (500, 502, 503, 504):
+                son_hata = AIHatasi(
+                    f"HTTP {cevap.status_code} ({model}): {cevap.text[:300]}"
+                )
+                if deneme == max_deneme:
+                    break
+                model_sirasi += 1
+                if model_sirasi < len(adaylar):
+                    logger.uyari(
+                        f"'{model}' su an yogun (HTTP {cevap.status_code}). "
+                        f"Yedek model '{adaylar[model_sirasi]}' deneniyor..."
+                    )
+                    time.sleep(5)
+                else:
+                    model_sirasi = 0
+                    bekle = min(30 * deneme, 180)
+                    logger.uyari(
+                        f"Tum modeller yogun. {bekle} sn beklenip "
+                        f"'{adaylar[0]}' ile tekrar denenecek..."
+                    )
+                    time.sleep(bekle)
+                continue
+
             if cevap.status_code != 200:
                 raise AIHatasi(f"HTTP {cevap.status_code}: {cevap.text[:300]}")
 
             veri = cevap.json()
-            adaylar = veri.get("candidates", [])
-            if not adaylar:
+            cevap_adaylari = veri.get("candidates", [])
+            if not cevap_adaylari:
                 sebep = veri.get("promptFeedback", {})
                 raise AIHatasi(f"Model bos cevap dondu. Detay: {sebep}")
 
-            aday = adaylar[0]
+            aday = cevap_adaylari[0]
             parcalar = aday.get("content", {}).get("parts", [])
             metin = "".join(p.get("text", "") for p in parcalar)
 
@@ -176,6 +202,6 @@ def sor(
             son_hata = e
             logger.uyari(f"Deneme {deneme}/{max_deneme} basarisiz: {e}")
             if deneme < max_deneme:
-                time.sleep(3 * deneme)
+                time.sleep(min(10 * deneme, 60))
 
     raise AIHatasi(f"AI cagrisi {max_deneme} denemede basarisiz oldu: {son_hata}")
