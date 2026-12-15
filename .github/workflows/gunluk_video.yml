@@ -1,10 +1,11 @@
 name: Dua Ve Ayet - Günlük Video
 
 on:
-  # Her gün Türkiye saatiyle 06:00 (UTC 03:00)
+  # Her gün Türkiye saatiyle ~06:41 (UTC 03:41)
+  # Tam saat (:00) seçilmedi: GitHub en çok tam saatlerde geciktiriyor.
   # Not: diğer kanallardan farklı saat (çocuk 08:00, tarih 11:00)
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "41 3 * * *"
 
   # Elle de çalıştırabilirsin (Actions sekmesi > Run workflow)
   workflow_dispatch:
@@ -40,10 +41,10 @@ jobs:
 
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Python kur
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -114,7 +115,7 @@ jobs:
 
       - name: Senaryoları sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ozetler-${{ github.run_number }}
           path: |
@@ -125,7 +126,7 @@ jobs:
 
       - name: Videoları sakla
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: videolar-${{ github.run_number }}
           path: output/*/video.mp4

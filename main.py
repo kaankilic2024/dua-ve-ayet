@@ -13,6 +13,7 @@ Kullanim:
 """
 import argparse
 import json
+import os
 import sys
 import traceback
 from datetime import datetime
@@ -155,6 +156,30 @@ def _proje_bul(klasor: str) -> Path:
     raise FileNotFoundError(mesaj)
 
 
+def _actions_uyarisi(baslik: str, mesaj: str) -> None:
+    """GitHub Actions'ta calisiyorsa calisma ozetinde sari uyari gosterir.
+
+    Bilgisayarda calisirken hicbir sey yapmaz.
+    """
+    if os.getenv("GITHUB_ACTIONS") != "true":
+        return
+    mesaj = mesaj.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::warning title={baslik}::{mesaj}", flush=True)
+
+
+def _yuklenmeyenler(projeler: list, dosya_adi: str) -> list:
+    """YouTube'a yuklenemeyen (youtube_id kaydi olmayan) projeleri bulur."""
+    eksik = []
+    for yol in projeler:
+        try:
+            veri = json.loads((yol / dosya_adi).read_text(encoding="utf-8"))
+        except Exception:                             # noqa: BLE001
+            veri = {}
+        if not veri.get("youtube_id"):
+            eksik.append(yol.name)
+    return eksik
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="Dua Ve Ayet otomasyonu")
     p.add_argument("--adet", type=int, help="Kac video uretilecek")
@@ -248,6 +273,23 @@ def main() -> int:
         logger.hata(f"Basarisiz: {len(basarisiz)}")
         for h in basarisiz:
             print(f"   → {h}")
+
+    # Eksikleri GitHub'da gorunur yap (islemin sonucunu degistirmez)
+    if basarisiz:
+        _actions_uyarisi(
+            "Eksik video",
+            f"{adet} videodan {len(basarisiz)} tanesi uretilemedi: "
+            + " | ".join(h[:150] for h in basarisiz),
+        )
+    if args.yukle_otomatik:
+        yuklenmeyen = _yuklenmeyenler(basarili, "veri.json")
+        if yuklenmeyen:
+            logger.uyari(f"YouTube'a yuklenemeyen: {len(yuklenmeyen)}")
+            _actions_uyarisi(
+                "Yuklenemeyen video",
+                f"{len(yuklenmeyen)} video uretildi ama YouTube'a yuklenemedi: "
+                + ", ".join(yuklenmeyen),
+            )
 
     return 0 if basarili else 1
 
