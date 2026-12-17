@@ -29,7 +29,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
 GEMINI_YEDEK_MODELLER = [
     "gemini-3.6-flash", "gemini-flash-latest",
-    "gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",  "gemini-2.5-flash-lite",
 ]
 GEMINI_DUSUNME_BUTCESI = 512
 

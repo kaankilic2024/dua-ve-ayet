@@ -22,6 +22,8 @@ class AIHatasi(Exception):
 
 # Calisan model bulununca oturum boyunca onu kullaniriz
 _aktif_model: str | None = None
+# Google'in kaldirdigi modeller (404). Bu calistirma boyunca bir daha denenmez.
+_olu_modeller: set = set()
 
 
 def _model_adaylari() -> list:
@@ -30,7 +32,8 @@ def _model_adaylari() -> list:
     for m in getattr(config, "GEMINI_YEDEK_MODELLER", []):
         if m not in adaylar:
             adaylar.append(m)
-    return adaylar
+    canli = [m for m in adaylar if m not in _olu_modeller]
+    return canli or adaylar
 
 
 # --------------------------------------------------------------- JSON temizle
@@ -166,6 +169,22 @@ def sor(
                 logger.uyari(f"{bekle} sn beklenip tekrar denenecek...")
                 time.sleep(bekle)
                 continue
+
+            # 404 -> model Google tarafindan kaldirilmis. Beklemek ise yaramaz:
+            # listeden cikar ve hemen siradakine gec.
+            if cevap.status_code == 404:
+                son_hata = AIHatasi(f"HTTP 404 ({model}): {cevap.text[:300]}")
+                _olu_modeller.add(model)
+                if len(adaylar) > 1:
+                    adaylar.pop(model_sirasi)
+                    if model_sirasi >= len(adaylar):
+                        model_sirasi = 0
+                    logger.uyari(
+                        f"'{model}' modeli artik yok (404), listeden cikarildi. "
+                        f"'{adaylar[model_sirasi]}' deneniyor..."
+                    )
+                    continue
+                break
 
             # 500/502/503/504 -> model gecici olarak yogun/erisilemez.
             if cevap.status_code in (500, 502, 503, 504):

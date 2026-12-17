@@ -1,11 +1,9 @@
 name: Dua Ve Ayet - Günlük Video
 
 on:
-  # Her gün Türkiye saatiyle ~06:41 (UTC 03:41)
-  # Tam saat (:00) seçilmedi: GitHub en çok tam saatlerde geciktiriyor.
-  # Not: diğer kanallardan farklı saat (çocuk 08:00, tarih 11:00)
-  schedule:
-    - cron: "41 3 * * *"
+  # Her gün Türkiye saatiyle 06:41'de cron-job.org bu iş akışını başlatır
+  # (workflow_dispatch). GitHub'ın kendi zamanlayıcısı saatlerce geciktiği
+  # için kapatıldı; ikisi birden açık olursa aynı gün iki kez çalışır.
 
   # Elle de çalıştırabilirsin (Actions sekmesi > Run workflow)
   workflow_dispatch:
