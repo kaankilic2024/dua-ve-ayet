@@ -88,7 +88,12 @@ def ilerleme_yaz(sure: int, ayet: int, video_sayisi: int) -> None:
 
 
 # ------------------------------------------------------------------ API
-def _istek(yol: str, deneme: int = 3) -> Dict[str, Any]:
+# Ayet sunucusu gecici olarak cevap vermezse denemeler arasi beklemeler (sn).
+# Toplam ~6 dakika: kisa kesintilerde o gunun videolari kaybolmasin.
+AYET_BEKLEMELERI = [5, 15, 30, 60, 120, 120]
+
+
+def _istek(yol: str, deneme: int = len(AYET_BEKLEMELERI) + 1) -> Dict[str, Any]:
     import requests
 
     son_hata = None
@@ -104,7 +109,12 @@ def _istek(yol: str, deneme: int = 3) -> Dict[str, Any]:
         except Exception as e:                          # noqa: BLE001
             son_hata = str(e)[:80]
         if i < deneme:
-            time.sleep(3 * i)
+            bekle = AYET_BEKLEMELERI[min(i - 1, len(AYET_BEKLEMELERI) - 1)]
+            logger.uyari(
+                f"Ayet sunucusu cevap vermedi ({son_hata}). "
+                f"{bekle} sn sonra tekrar denenecek ({i}/{deneme - 1})..."
+            )
+            time.sleep(bekle)
 
     raise AyetHatasi(f"Ayet metni alinamadi: {son_hata}")
 
