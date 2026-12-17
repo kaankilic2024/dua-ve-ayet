@@ -128,6 +128,10 @@ def _istek(metin: str, model: str, ses: str) -> bytes:
     raise GeminiSesHatasi("cevapta ses verisi yok")
 
 
+# Google'in kaldirdigi ses modelleri (404). Bu calistirma boyunca denenmez.
+_olu_ses_modelleri: set = set()
+
+
 def seslendir_tek(metin: str, hedef_mp3: Path) -> Tuple[bool, str]:
     """Tek bir metni seslendirir. (basarili, mesaj) dondurur.
 
@@ -140,9 +144,10 @@ def seslendir_tek(metin: str, hedef_mp3: Path) -> Tuple[bool, str]:
         m for m in config.GEMINI_SES_YEDEK_MODELLER
         if m != config.GEMINI_SES_MODELI
     ]
+    modeller = [m for m in modeller if m not in _olu_ses_modelleri]
 
     ham = hedef_mp3.with_suffix(".ham.wav")
-    son_hata = "bilinmiyor"
+    son_hata = "bilinmiyor" if modeller else "tum Gemini ses modelleri kaldirilmis (404)"
 
     for model in modeller:
         for deneme in range(1, 4):
@@ -169,6 +174,12 @@ def seslendir_tek(metin: str, hedef_mp3: Path) -> Tuple[bool, str]:
 
                 if "kota yok" in son_hata:
                     break                       # bu modelde israr etme
+
+                # 404 -> model Google tarafindan kaldirilmis; bekleme, siradakine gec
+                if son_hata.startswith("HTTP 404"):
+                    _olu_ses_modelleri.add(model)
+                    logger.uyari(f"  Ses modeli '{model}' artik yok (404), atlaniyor.")
+                    break
 
                 # Hiz limitinde uzun beklemek yerine hizlica yedege dusmek
                 # daha mantikli: edge-tts zaten hazir ve kaliteli. Uzun
