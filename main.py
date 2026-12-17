@@ -32,12 +32,42 @@ def _klasor_adi(etiket: str) -> str:
     return f"{damga}_{ad}"[:80]
 
 
+# Kanalda zaten yuklu ayetlerin isaretleri (bu calistirmada bir kez okunur)
+_kanal_isaretleri = None
+
+
+def _zaten_yuklenenleri_atla(ayetler: list) -> list:
+    """Secilen ayetler kanalda zaten varsa ilerlemeyi ileri alip yenilerini secer.
+
+    Ilerleme kaydi bir sekilde kaybolursa ayni ayetin ikinci kez
+    yuklenmesini onler. Kontrol yapilamazsa ayetler aynen doner.
+    """
+    global _kanal_isaretleri
+    if _kanal_isaretleri is None:
+        _kanal_isaretleri = step6_yukle.kanaldaki_isaretler(ayet_kaynak.ISARET_ONEKI)
+
+    for _ in range(10):
+        son = ayet_kaynak.cakisan_son_ayet(ayetler, _kanal_isaretleri)
+        if son is None:
+            return ayetler
+        sure = ayetler[0]["sure_no"]
+        logger.uyari(
+            f"{ayet_kaynak.konum_etiketi(ayetler)} kanalda zaten yuklu "
+            f"({sure}:{son} ayetine kadar). Atlanip sonrakine geciliyor."
+        )
+        ayet_kaynak.konumu_atla(sure, son)
+        ayetler = ayet_kaynak.sonraki_ayetler()
+    return ayetler
+
+
 def tek_video(yukle: bool = False) -> Path:
     logger.baslik("YENI VIDEO")
 
     # --- ADIM 1: ayetleri getir
     logger.adim("ADIM 1/5  Ayetler getiriliyor")
     ayetler = ayet_kaynak.sonraki_ayetler()
+    if yukle:
+        ayetler = _zaten_yuklenenleri_atla(ayetler)
     etiket = ayet_kaynak.konum_etiketi(ayetler)
 
     logger.ok(f"{len(ayetler)} ayet: {etiket}")
@@ -56,7 +86,8 @@ def tek_video(yukle: bool = False) -> Path:
         "etiket": etiket,
         "baslik": meta["baslik"],
         "aciklama": meta["aciklama"],
-        "etiketler": meta["etiketler"],
+        # Konum isareti en basta: etiket siniri asilsa bile kesilmesin
+        "etiketler": [ayet_kaynak.isaret(ayetler)] + meta["etiketler"],
         "genislik": config.GENISLIK,
         "yukseklik": config.YUKSEKLIK,
     }
@@ -81,11 +112,10 @@ def tek_video(yukle: bool = False) -> Path:
     step5_montaj.videoyu_olustur(proje_dir, veri)
     _kaydet(proje_dir, veri)
 
-    # Ilerlemeyi kaydet: bu ayetler kullanildi
-    ayet_kaynak.ilerlemeyi_kaydet(ayetler)
-
     # --- ADIM 5: yukleme
     if not yukle:
+        # Elle yuklenecek: ilerlemeyi simdi kaydet (eski davranis)
+        ayet_kaynak.ilerlemeyi_kaydet(ayetler)
         logger.bilgi(
             f"Video hazir. Yuklemek icin: python main.py --yukle {proje_dir.name}"
         )
@@ -98,6 +128,17 @@ def tek_video(yukle: bool = False) -> Path:
         logger.hata(f"Yukleme basarisiz: {e}")
     finally:
         _kaydet(proje_dir, veri)
+
+    # Ilerleme SADECE yukleme basariliysa ilerler; yoksa ayet atlanmaz,
+    # bir sonraki denemede ayni ayet tekrar uretilir.
+    if veri.get("youtube_id"):
+        ayet_kaynak.ilerlemeyi_kaydet(ayetler)
+        if _kanal_isaretleri is not None:
+            _kanal_isaretleri.append(ayet_kaynak.isaret(ayetler))
+    else:
+        logger.uyari(
+            f"{etiket} yuklenemedi; ilerleme ilerletilmedi, ayet atlanmayacak."
+        )
 
     return proje_dir
 
@@ -205,7 +246,7 @@ def main() -> int:
             sureler = {s["no"]: s for s in ayet_kaynak.sure_listesi()}
             s = sureler.get(i["sure"], {})
             logger.baslik("KALINAN YER")
-            print(f"  Sure  : {i['sure']} - {s.get('ad_tr', '?')}")
+            print(f"  Sure  : {i['sure']} - {ayet_kaynak.turkce_ad(i['sure'], s.get('ad_tr', '?'))}")
             print(f"  Ayet  : {i['ayet']} / {s.get('ayet_sayisi', '?')}")
             print(f"  Video : {i.get('tamamlanan_video', 0)} tane uretildi")
             return 0

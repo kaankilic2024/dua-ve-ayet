@@ -30,6 +30,36 @@ class AyetHatasi(Exception):
     pass
 
 
+# Surelerin Turkce adlari (Diyanet yazimi). Ekranda ve basliklarda bunlar
+# kullanilir; API'nin verdigi "Al-An'aam" gibi yazimlar Turk izleyiciye yabanci.
+TURKCE_SURE_ADLARI = [
+    "Fâtiha", "Bakara", "Âl-i İmrân", "Nisâ", "Mâide", "En'âm", "A'râf",
+    "Enfâl", "Tevbe", "Yûnus", "Hûd", "Yûsuf", "Ra'd", "İbrâhîm", "Hicr",
+    "Nahl", "İsrâ", "Kehf", "Meryem", "Tâhâ", "Enbiyâ", "Hac", "Mü'minûn",
+    "Nûr", "Furkân", "Şuarâ", "Neml", "Kasas", "Ankebût", "Rûm", "Lokmân",
+    "Secde", "Ahzâb", "Sebe'", "Fâtır", "Yâsîn", "Sâffât", "Sâd", "Zümer",
+    "Mü'min", "Fussilet", "Şûrâ", "Zuhruf", "Duhân", "Câsiye", "Ahkâf",
+    "Muhammed", "Fetih", "Hucurât", "Kâf", "Zâriyât", "Tûr", "Necm", "Kamer",
+    "Rahmân", "Vâkıa", "Hadîd", "Mücâdele", "Haşr", "Mümtehine", "Saf",
+    "Cuma", "Münâfikûn", "Teğâbün", "Talâk", "Tahrîm", "Mülk", "Kalem",
+    "Hâkka", "Meâric", "Nûh", "Cin", "Müzzemmil", "Müddessir", "Kıyâme",
+    "İnsân", "Mürselât", "Nebe'", "Nâziât", "Abese", "Tekvîr", "İnfitâr",
+    "Mutaffifîn", "İnşikâk", "Bürûc", "Târık", "A'lâ", "Gâşiye", "Fecr",
+    "Beled", "Şems", "Leyl", "Duhâ", "İnşirâh", "Tîn", "Alak", "Kadr",
+    "Beyyine", "Zilzâl", "Âdiyât", "Kâria", "Tekâsür", "Asr", "Hümeze", "Fîl",
+    "Kureyş", "Mâûn", "Kevser", "Kâfirûn", "Nasr", "Tebbet", "İhlâs", "Felak",
+    "Nâs",
+]
+assert len(TURKCE_SURE_ADLARI) == 114
+
+
+def turkce_ad(sure_no: int, yedek: str = "") -> str:
+    """Surenin Turkce adi; numara gecersizse yedek ad."""
+    if 1 <= sure_no <= 114:
+        return TURKCE_SURE_ADLARI[sure_no - 1]
+    return yedek
+
+
 # ------------------------------------------------------------------ ilerleme
 def _ilerleme_dosyasi() -> Path:
     return config.DATA_DIR / "ayet_ilerleme.json"
@@ -118,7 +148,8 @@ def ayet_getir(sure_no: int, ayet_no: int) -> Dict[str, str]:
     return {
         "sure_no": sure_no,
         "ayet_no": ayet_no,
-        "sure_adi": arapca.get("surah", {}).get("englishName", ""),
+        "sure_adi": turkce_ad(sure_no, arapca.get("surah", {}).get("englishName", "")),
+        "sure_adi_en": arapca.get("surah", {}).get("englishName", ""),
         "sure_adi_ar": arapca.get("surah", {}).get("name", ""),
         "arapca": metin_ar,
         "turkce": metin_tr,
@@ -192,22 +223,73 @@ def sonraki_ayetler() -> List[Dict[str, str]]:
     return ayetler
 
 
-def ilerlemeyi_kaydet(ayetler: List[Dict[str, str]]) -> None:
-    """Kullanilan ayetlerden sonrasina gec."""
-    if not ayetler:
-        return
-    son = ayetler[-1]
-    sure_no, ayet_no = son["sure_no"], son["ayet_no"] + 1
-
+def _sonraki_konum(sure_no: int, son_ayet_no: int) -> tuple:
+    """Verilen ayetten sonraki konum (sure sonunda bir sonraki sureye gecer)."""
+    ayet_no = son_ayet_no + 1
     sureler = {s["no"]: s for s in sure_listesi()}
     if ayet_no > sureler[sure_no]["ayet_sayisi"]:
         sure_no += 1
         ayet_no = 1
         if sure_no > 114:
             sure_no = 1
+    return sure_no, ayet_no
 
+
+def ilerlemeyi_kaydet(ayetler: List[Dict[str, str]]) -> None:
+    """Kullanilan ayetlerden sonrasina gec."""
+    if not ayetler:
+        return
+    son = ayetler[-1]
+    sure_no, ayet_no = _sonraki_konum(son["sure_no"], son["ayet_no"])
     onceki = ilerleme_oku()
     ilerleme_yaz(sure_no, ayet_no, onceki.get("tamamlanan_video", 0) + 1)
+
+
+def konumu_atla(sure_no: int, son_ayet_no: int) -> None:
+    """Ilerlemeyi verilen ayetin sonrasina alir (video sayaci artmaz).
+
+    Kanalda zaten yuklu olan ayetleri tekrar uretmemek icin kullanilir.
+    """
+    yeni_sure, yeni_ayet = _sonraki_konum(sure_no, son_ayet_no)
+    ilerleme_yaz(yeni_sure, yeni_ayet, ilerleme_oku().get("tamamlanan_video", 0))
+
+
+# ------------------------------------------------------------------ yukleme isareti
+ISARET_ONEKI = "ayet-"
+
+
+def isaret(ayetler: List[Dict[str, str]]) -> str:
+    """Videonun YouTube etiketine eklenen konum isareti: 'ayet-6-157-158'.
+
+    Bununla kanalda hangi ayetlerin zaten yuklu oldugu anlasilir.
+    """
+    ilk, son = ayetler[0], ayetler[-1]
+    return f"{ISARET_ONEKI}{ilk['sure_no']}-{ilk['ayet_no']}-{son['ayet_no']}"
+
+
+def isaret_coz(etiket: str) -> Optional[tuple]:
+    """'ayet-6-157-158' -> (6, 157, 158). Uymayan etiket icin None."""
+    if not etiket.startswith(ISARET_ONEKI):
+        return None
+    try:
+        sure, ilk, son = (int(x) for x in etiket[len(ISARET_ONEKI):].split("-"))
+    except ValueError:
+        return None
+    return sure, ilk, son
+
+
+def cakisan_son_ayet(ayetler: List[Dict[str, str]], isaretler: List[str]) -> Optional[int]:
+    """Secilen ayetlerle cakisan yuklu videolar varsa en buyuk son ayet no'su."""
+    if not ayetler:
+        return None
+    sure = ayetler[0]["sure_no"]
+    ilk, son = ayetler[0]["ayet_no"], ayetler[-1]["ayet_no"]
+    en_buyuk = None
+    for e in isaretler:
+        c = isaret_coz(e)
+        if c and c[0] == sure and c[1] <= son and ilk <= c[2]:
+            en_buyuk = c[2] if en_buyuk is None else max(en_buyuk, c[2])
+    return en_buyuk
 
 
 def konum_etiketi(ayetler: List[Dict[str, str]]) -> str:

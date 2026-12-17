@@ -240,6 +240,34 @@ def _altyazi_yukle(servis, MediaFileUpload, video_id: str, srt: Path) -> bool:
 
 
 # ------------------------------------------------------------------ ana fonksiyon
+def kanaldaki_isaretler(onek: str, en_fazla: int = 50) -> list:
+    """Kanalin son yuklemelerindeki, onek ile baslayan etiketleri dondurur.
+
+    Ayni ayetin ikinci kez yuklenmesini onlemek icin kullanilir.
+    Hata olursa bos liste doner (yuklemeyi engellemez).
+    """
+    try:
+        _, _, _, build, _, _ = _kutuphaneler()
+        servis = build("youtube", "v3", credentials=_kimlik_al(sessiz=True),
+                       cache_discovery=False)
+        kanal = servis.channels().list(part="contentDetails", mine=True).execute()
+        liste_id = kanal["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        ogeler = servis.playlistItems().list(
+            part="contentDetails", playlistId=liste_id, maxResults=min(en_fazla, 50)
+        ).execute().get("items", [])
+        idler = [o["contentDetails"]["videoId"] for o in ogeler]
+        if not idler:
+            return []
+        videolar = servis.videos().list(part="snippet", id=",".join(idler)).execute()
+        isaretler = []
+        for v in videolar.get("items", []):
+            isaretler += [t for t in v["snippet"].get("tags", []) if t.startswith(onek)]
+        return isaretler
+    except Exception as e:                              # noqa: BLE001
+        logger.uyari(f"Kanaldaki videolar kontrol edilemedi ({e}). Kontrolsuz devam.")
+        return []
+
+
 def yukle(proje_dir: Path, senaryo: Dict[str, Any]) -> Optional[str]:
     _, _, _, build, MediaFileUpload, HttpError = _kutuphaneler()
 
