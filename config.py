@@ -191,7 +191,7 @@ ACIKLAMA_SONU = (
 INSTAGRAM_ACIK = False
 BUFFER_API_KEY = os.getenv("BUFFER_API_KEY", "").strip()
 # Bot sadece bu hesaba yukler. BOS BIRAKMA: baska kanalin hesabina gidebilir.
-INSTAGRAM_HESABI = "henuz-baglanmadi"
+INSTAGRAM_HESABI = "duaveayet00"
 INSTAGRAM_SAAT_ARALIGI = 3           # ilk video hemen, digerleri 3'er saat arayla
 INSTAGRAM_YZ_ETIKETI = True          # seslendirme yapay zeka: Instagram'da belirtilir
 
