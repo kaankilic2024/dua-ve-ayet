@@ -186,6 +186,15 @@ ACIKLAMA_SONU = (
     "Arapça metin: Kuran-ı Kerim (Osmanlı hattı)"
 )
 
+# ---------------------------------------------------------------- INSTAGRAM (Buffer)
+# Test basarili olunca True yapilir; False iken gunluk akis Instagram'a dokunmaz.
+INSTAGRAM_ACIK = False
+BUFFER_API_KEY = os.getenv("BUFFER_API_KEY", "").strip()
+# Bot sadece bu hesaba yukler. BOS BIRAKMA: baska kanalin hesabina gidebilir.
+INSTAGRAM_HESABI = "henuz-baglanmadi"
+INSTAGRAM_SAAT_ARALIGI = 3           # ilk video hemen, digerleri 3'er saat arayla
+INSTAGRAM_YZ_ETIKETI = True          # seslendirme yapay zeka: Instagram'da belirtilir
+
 # Gunluk kac video
 GUNLUK_ADET = int(os.getenv("GUNLUK_ADET", "3"))
 

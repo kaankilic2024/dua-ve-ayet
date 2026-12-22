@@ -1,0 +1,55 @@
+name: Instagram Testi
+
+# Sadece elle calisir. Yeni video uretmez, YouTube'a dokunmaz.
+on:
+  workflow_dispatch:
+    inputs:
+      islem:
+        description: "kontrol = sadece bağlantıyı dener, paylas = son videolardan birini paylaşır"
+        required: true
+        default: "kontrol"
+        type: choice
+        options:
+          - kontrol
+          - paylas
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+
+      - name: Bağlantıyı kontrol et
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python -m steps.step7_instagram kontrol
+
+      - name: Son videoları indir
+        if: inputs.islem == 'paylas'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NO=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false and (.name | startswith("videolar-")))][0].name' | sed 's/videolar-//')
+          echo "Kullanılan çalışma: $NO"
+          for AD in videolar ozetler; do
+            ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$AD-$NO" --jq '.artifacts[0].id')
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > "$AD.zip"
+            unzip -qo "$AD.zip" -d test_videolari
+          done
+
+      - name: Bir videoyu Instagram'da paylaş
+        if: inputs.islem == 'paylas'
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python -m steps.step7_instagram paylas test_videolari

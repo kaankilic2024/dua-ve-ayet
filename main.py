@@ -21,7 +21,7 @@ from pathlib import Path
 
 import config
 from utils import ayet_kaynak, logger
-from steps import step2_metin, step4_ses, step5_montaj, step6_yukle
+from steps import step2_metin, step4_ses, step5_montaj, step6_yukle, step7_instagram
 
 
 def _klasor_adi(etiket: str) -> str:
@@ -139,6 +139,17 @@ def tek_video(yukle: bool = False) -> Path:
         logger.uyari(
             f"{etiket} yuklenemedi; ilerleme ilerletilmedi, ayet atlanmayacak."
         )
+
+    # --- INSTAGRAM (sorun cikarsa YouTube yuklemesini ve ilerlemeyi etkilemez)
+    if config.INSTAGRAM_ACIK and veri.get("youtube_id"):
+        logger.adim("Instagram'a gonderiliyor")
+        try:
+            step7_instagram.yukle(proje_dir, veri)
+        except Exception as e:                        # noqa: BLE001
+            logger.hata(f"Instagram'a gonderilemedi: {e}")
+            _actions_uyarisi("Instagram'a gonderilemedi", str(e))
+        finally:
+            _kaydet(proje_dir, veri)
 
     return proje_dir
 

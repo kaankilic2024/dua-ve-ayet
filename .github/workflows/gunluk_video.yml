@@ -81,6 +81,7 @@ jobs:
       - name: Videoları üret
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.6-flash' }}
           SES_TONU: ${{ vars.SES_TONU || 'sakin' }}
           SES_MOTORU: ${{ vars.SES_MOTORU || 'gemini' }}
