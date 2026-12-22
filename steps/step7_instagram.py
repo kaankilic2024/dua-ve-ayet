@@ -8,6 +8,7 @@ Gereken tek gizli bilgi: BUFFER_API_KEY (GitHub > Settings > Secrets).
 Elle kullanim:
     python -m steps.step7_instagram kontrol          # hicbir sey paylasmaz
     python -m steps.step7_instagram paylas KLASOR    # KLASOR'deki ilk videoyu paylasir
+    python -m steps.step7_instagram hepsi KLASOR     # hepsini sirayla, aralikli paylasir
 """
 import base64
 import json
@@ -229,16 +230,24 @@ def _elle(arg) -> int:
             logger.ok(f"Anahtar calisiyor, bagli hesap: @{k['name']}")
             print(f"::notice title=Instagram hazir::Bagli hesap @{k['name']}")
             return 0
-        if arg[:1] == ["paylas"] and len(arg) == 2:
+        if arg[:1] in (["paylas"], ["hepsi"]) and len(arg) == 2:
+            # Klasor adi tarihle basladigi icin siralama = ayet sirasi.
+            # Biri basarisiz olursa durur; sira bozulmaz.
+            sayi = 0
             for v in sorted(Path(arg[1]).rglob("video.mp4")):
                 s = v.parent / "veri.json"
-                if s.exists():
-                    senaryo = json.loads(s.read_text(encoding="utf-8"))
-                    logger.bilgi(f"Paylasilan video: {senaryo['baslik']}")
-                    yukle(v.parent, senaryo)
-                    print("::notice title=Instagram::"
-                          + str(senaryo.get("instagram_link", "Buffer'a gonderildi")))
-                    return 0
+                if not s.exists():
+                    continue
+                senaryo = json.loads(s.read_text(encoding="utf-8"))
+                logger.bilgi(f"Paylasilan video: {senaryo['baslik']} ({senaryo.get('etiket')})")
+                yukle(v.parent, senaryo)
+                sayi += 1
+                print("::notice title=Instagram::"
+                      + str(senaryo.get("instagram_link", "Buffer'da planlandi")))
+                if arg[0] == "paylas":
+                    break
+            if sayi:
+                return 0
             raise InstagramHatasi("Paylasilacak video bulunamadi.")
         print(__doc__)
         return 1

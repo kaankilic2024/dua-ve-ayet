@@ -5,13 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       islem:
-        description: "kontrol = sadece bağlantıyı dener, paylas = son videolardan birini paylaşır"
+        description: "kontrol = sadece bağlantıyı dener, paylas = son videolardan birini, hepsi = son çalışmanın tümünü sırayla paylaşır"
         required: true
         default: "kontrol"
         type: choice
         options:
           - kontrol
           - paylas
+          - hepsi
 
 permissions:
   contents: read
@@ -35,7 +36,7 @@ jobs:
         run: python -m steps.step7_instagram kontrol
 
       - name: Son videoları indir
-        if: inputs.islem == 'paylas'
+        if: inputs.islem != 'kontrol'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -48,8 +49,8 @@ jobs:
             unzip -qo "$AD.zip" -d test_videolari
           done
 
-      - name: Bir videoyu Instagram'da paylaş
-        if: inputs.islem == 'paylas'
+      - name: Instagram'da paylaş
+        if: inputs.islem != 'kontrol'
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-        run: python -m steps.step7_instagram paylas test_videolari
+        run: python -m steps.step7_instagram ${{ inputs.islem }} test_videolari
